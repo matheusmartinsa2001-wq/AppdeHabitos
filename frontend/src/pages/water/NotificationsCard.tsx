@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useToast } from '@/components/ui/toast'
 import * as push from '@/lib/push'
 import * as pushService from '@/services/pushService'
@@ -23,8 +23,18 @@ const STATUS: Record<State['kind'], string> = {
   on: 'Ativadas neste aparelho',
 }
 
-/** Notificações dos lembretes numa chave, com "Enviar teste" (design "Módulo Água"). */
-export function NotificationsCard() {
+/**
+ * Notificações dos lembretes numa chave, com "Enviar teste" (design "Módulo Água").
+ * Tarefas usa o mesmo cartão com outro texto e a prévia do próximo aviso (design "Tarefas UX").
+ */
+export function NotificationsCard({
+  label = 'Avisar no horário dos lembretes',
+  preview,
+}: {
+  label?: string
+  /** Mostrado com as notificações ligadas, antes de "Enviar teste". */
+  preview?: ReactNode
+} = {}) {
   const { showToast } = useToast()
   // Sem suporte no navegador já se sabe na hora; com suporte, falta perguntar ao servidor.
   const [state, setState] = useState<State>(() => {
@@ -105,7 +115,7 @@ export function NotificationsCard() {
           role="switch"
           aria-checked={on}
           aria-disabled={!canToggle || busy}
-          aria-label="Avisar no horário dos lembretes"
+          aria-label={label}
           tabIndex={0}
           onClick={() => void toggle()}
           onKeyDown={(e) => {
@@ -117,7 +127,7 @@ export function NotificationsCard() {
           className="flex min-h-[68px] items-center justify-between gap-3 outline-none"
         >
           <span className="flex flex-col gap-0.5">
-            <span className="text-[17px] font-extrabold">Avisar no horário dos lembretes</span>
+            <span className="text-[17px] font-extrabold">{label}</span>
             <span className={`text-[13px] font-bold ${on ? 'text-success' : 'text-muted-foreground'}`}>{STATUS[state.kind]}</span>
           </span>
           <span
@@ -130,6 +140,7 @@ export function NotificationsCard() {
             />
           </span>
         </div>
+        {on && preview && <div className="flex flex-col gap-2.5 border-t border-line py-3.5">{preview}</div>}
         {on && (
           <div className="flex items-center justify-between gap-3 border-t border-line pt-3 pb-3.5">
             <span className="text-sm leading-snug font-bold text-muted-foreground">Confira se chegam neste aparelho.</span>

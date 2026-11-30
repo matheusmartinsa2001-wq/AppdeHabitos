@@ -8,13 +8,22 @@ import { brasiliaToday } from '@/utils/clock'
 import { formatDayLong, formatMonthYear, shiftMonth } from '@/utils/format'
 import { WEEKDAY_INITIALS } from './taskDates'
 
-/** Fundo e cor do número por situação (mesmas cores do Histórico da Água). */
-const CELL: Record<TaskDayStatus, { bg: string; ink: string }> = {
-  met: { bg: 'bg-met-fill', ink: 'text-met-ink' },
-  missed: { bg: 'bg-missed-fill', ink: 'text-destructive-ink' },
-  empty: { bg: 'bg-today', ink: 'text-ink-2' },
-  today: { bg: 'bg-today', ink: 'text-foreground' },
-  none: { bg: 'bg-transparent', ink: 'text-muted-foreground' },
+/** Fundo, nível (altura = quanto do dia foi feito) e cor do número, como no Histórico da Água. */
+const CELL: Record<TaskDayStatus, { bg: string; fill: string; ink: string }> = {
+  met: { bg: 'bg-met', fill: 'bg-met-fill', ink: 'text-met-ink' },
+  missed: { bg: 'bg-missed', fill: 'bg-missed-fill', ink: 'text-destructive-ink' },
+  empty: { bg: 'bg-today', fill: 'bg-transparent', ink: 'text-ink-2' },
+  today: { bg: 'bg-today', fill: 'bg-today-fill', ink: 'text-foreground' },
+  none: { bg: 'bg-transparent', fill: 'bg-transparent', ink: 'text-subtle' },
+}
+
+/** Faixa dos últimos 7 dias no cartão da sequência. */
+const RECENT: Record<TaskDayStatus, string> = {
+  met: 'bg-met-fill',
+  missed: 'bg-missed-fill',
+  empty: 'bg-today',
+  today: 'bg-today',
+  none: 'bg-muted',
 }
 
 const STATUS_LABEL: Record<TaskDayStatus, string> = {
@@ -28,6 +37,8 @@ const STATUS_LABEL: Record<TaskDayStatus, string> = {
 const dayMonth = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 const monthOnly = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' })
 
+const allDone = (day: TaskHistoryDay) => day.planned.length > 0 && day.planned.every((item) => item.done)
+
 function pill(day: TaskHistoryDay): { text: string; className: string } {
   const missing = day.planned.filter((item) => !item.done).length
   switch (day.status) {
@@ -36,7 +47,9 @@ function pill(day: TaskHistoryDay): { text: string; className: string } {
     case 'missed':
       return { text: `${missing === 1 ? 'Faltou 1' : `Faltaram ${missing}`}`, className: 'bg-missed text-destructive-ink' }
     case 'today':
-      return { text: 'Hoje · em andamento', className: 'bg-today text-foreground' }
+      return allDone(day)
+        ? { text: 'Hoje · tudo feito', className: 'bg-met text-met-ink' }
+        : { text: 'Hoje · em andamento', className: 'bg-today text-foreground' }
     default:
       return { text: 'Nada para o dia', className: 'bg-today text-ink-2' }
   }
@@ -64,7 +77,7 @@ export function TasksHistoryPage() {
           setLoadFailed(false)
           const today = data.days.find((day) => day.status === 'today')
           setSelectedDay(today?.day ?? null)
-          if (today) setTodayDone(today.planned.length > 0 && today.planned.every((item) => item.done))
+          if (today) setTodayDone(allDone(today))
         })
         .catch((error: unknown) => {
           console.error(error)
@@ -120,6 +133,15 @@ export function TasksHistoryPage() {
                 <span className="text-[56px] leading-none font-extrabold tracking-[-2px] tabular-nums">{history.currentStreak}</span>
                 <span className="text-lg font-extrabold">{history.currentStreak === 1 ? 'dia' : 'dias'}</span>
               </span>
+              <span aria-hidden className="flex gap-1 pt-0.5">
+                {history.recentDays.map((day) => (
+                  <span
+                    key={day.day}
+                    className={`h-2.5 flex-1 rounded-[3px] ${day.status === 'today' && todayDone ? 'bg-met-fill' : RECENT[day.status]}`}
+                    style={{ boxShadow: day.status === 'today' ? 'inset 0 0 0 1.5px var(--primary)' : 'none' }}
+                  />
+                ))}
+              </span>
               <span className="text-[13px] font-bold text-muted-foreground">{todayDone ? 'contando hoje' : 'até ontem'}</span>
             </div>
             <div className="flex flex-col gap-1.5 rounded-3xl bg-card px-[18px] pt-[18px] pb-4">
@@ -128,6 +150,12 @@ export function TasksHistoryPage() {
               </span>
               <span className="text-[56px] leading-none font-extrabold tracking-[-2px] tabular-nums">
                 {history.percent === null ? '—' : `${history.percent}%`}
+              </span>
+              <span aria-hidden className="mt-0.5 block h-2.5 overflow-hidden rounded-[5px] bg-today">
+                <span
+                  className="block h-full rounded-[5px] bg-met-fill transition-[width] duration-700 ease-[cubic-bezier(.2,1,.3,1)]"
+                  style={{ width: `${history.percent ?? 0}%` }}
+                />
               </span>
               <span className="text-[13px] font-bold text-muted-foreground">
                 {history.evaluatedDays
@@ -175,20 +203,33 @@ export function TasksHistoryPage() {
                 const dayNumber = Number(day.day.slice(8))
                 const isSelected = selectedDay === day.day
                 const future = day.day > todayKey
+                const done = day.planned.filter((item) => item.done).length
+                const fill =
+                  (day.status === 'met' || day.status === 'missed' || day.status === 'today') && day.planned.length
+                    ? Math.round((done / day.planned.length) * 100)
+                    : 0
                 return (
                   <li key={day.day}>
                     <button
                       type="button"
-                      disabled={future}
+                      disabled={future || day.status === 'none'}
                       onClick={() => setSelectedDay(day.day)}
                       aria-label={`${dayNumber}: ${STATUS_LABEL[day.status]}${day.completed ? `, ${concluded(day.completed)}` : ''}`}
                       aria-pressed={isSelected}
-                      className={`relative flex aspect-square w-full flex-col items-center justify-center rounded-xl ${style.bg} ${day.status === 'today' ? 'shadow-[inset_0_0_0_2px_var(--primary)]' : ''}`}
+                      className={`relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-xl ${style.bg}`}
                       style={{ outline: `2.5px solid ${isSelected ? 'var(--foreground)' : 'transparent'}`, outlineOffset: 2 }}
                     >
-                      <span className={`text-[15px] leading-none font-extrabold tabular-nums ${style.ink}`}>{dayNumber}</span>
-                      {day.completed > 0 && (
-                        <span aria-hidden className={`mt-0.5 text-[11px] leading-none font-black tabular-nums ${style.ink} opacity-80`}>
+                      <span
+                        aria-hidden
+                        className={`absolute inset-x-0 bottom-0 ${style.fill}`}
+                        style={{ height: `${fill}%`, transition: 'height .7s cubic-bezier(.2,1,.3,1)' }}
+                      />
+                      {day.status === 'today' && (
+                        <span aria-hidden className="pointer-events-none absolute inset-0 rounded-xl shadow-[inset_0_0_0_2px_var(--primary)]" />
+                      )}
+                      <span className={`relative text-[15px] leading-none font-extrabold tabular-nums ${style.ink}`}>{dayNumber}</span>
+                      {day.status !== 'none' && day.completed > 0 && (
+                        <span aria-hidden className={`relative mt-[3px] text-[11px] leading-none font-black tabular-nums ${style.ink} opacity-80`}>
                           ✓{day.completed}
                         </span>
                       )}
@@ -212,7 +253,7 @@ export function TasksHistoryPage() {
               </span>
             </div>
             <span className="px-0.5 text-[13px] leading-snug font-bold text-muted-foreground">
-              ✓ mostra quantas tarefas você concluiu no dia.
+              A altura mostra quanto do dia foi feito. ✓ é o total de tarefas concluídas no dia.
             </span>
           </section>
 
@@ -225,18 +266,25 @@ export function TasksHistoryPage() {
                     {pill(selected).text}
                   </span>
                 </div>
-                <span className="text-[15px] font-bold text-muted-foreground">{concluded(selected.completed)} neste dia</span>
                 {selected.planned.length > 0 && (
-                  <ul aria-label="Tarefas do dia" className="flex flex-col gap-1.5">
+                  <span className="flex items-baseline gap-2">
+                    <span className="text-[34px] font-extrabold tracking-[-1px] tabular-nums">
+                      {selected.planned.filter((item) => item.done).length} de {selected.planned.length}
+                    </span>
+                    <span className="text-base font-bold text-ink-2">do dia feitas</span>
+                  </span>
+                )}
+                {selected.planned.length > 0 && (
+                  <ul aria-label="Tarefas do dia" className="flex flex-col gap-2">
                     {selected.planned.map((item) => (
                       <li key={item.id} className="flex items-center gap-2.5 text-base font-extrabold">
                         <span
                           aria-hidden
-                          className={`flex size-6 flex-none items-center justify-center rounded-full text-[13px] font-black ${item.done ? 'bg-primary text-primary-foreground' : 'border-2 border-missed-fill'}`}
+                          className={`flex size-6 flex-none items-center justify-center rounded-full border-2 text-[13px] font-black ${item.done ? 'border-primary bg-primary text-primary-foreground' : selected.status === 'today' ? 'border-subtle bg-card' : 'border-missed-fill bg-card'}`}
                         >
                           {item.done ? '✓' : ''}
                         </span>
-                        <span className={item.done ? '' : 'text-destructive-ink'}>
+                        <span className={item.done || selected.status === 'today' ? '' : 'text-destructive-ink'}>
                           {item.title}
                           <span className="sr-only">{item.done ? ' (feita)' : ' (não feita)'}</span>
                         </span>
@@ -244,6 +292,9 @@ export function TasksHistoryPage() {
                     ))}
                   </ul>
                 )}
+                <span className="text-sm font-bold text-muted-foreground">
+                  {selected.completed === 0 ? 'Nenhuma tarefa concluída neste dia' : `${concluded(selected.completed)} neste dia`}
+                </span>
               </>
             ) : (
               <span className="text-[15px] font-bold text-muted-foreground">Toque num dia para ver as tarefas dele.</span>

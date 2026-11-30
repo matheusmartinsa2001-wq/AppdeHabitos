@@ -138,9 +138,21 @@ export class TasksHistoryService {
       }
     }
 
+    // Últimos 7 dias até hoje (podem cair no mês anterior), para a faixa da sequência.
+    const recentDays: TasksHistoryDto['recentDays'] = [];
+    for (let i = 6; i >= 0; i--) {
+      const day = new Date(today.getTime() - i * DAY_MS);
+      const inRange = firstDayTime !== null && day.getTime() >= firstDayTime;
+      recentDays.push({
+        day: toDayString(day),
+        status: statusOf(day, inRange ? plannedOn(day) : []),
+      });
+    }
+
     return {
       month: selected,
       days,
+      recentDays,
       metDays,
       evaluatedDays,
       percent:

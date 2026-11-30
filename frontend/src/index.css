@@ -156,3 +156,14 @@
     cursor: pointer;
   }
 }
+
+/* Quadradinhos do cartão do dia pulando quando o dia fecha (módulo Tarefas). */
+@keyframes tile-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-7px);
+  }
+}

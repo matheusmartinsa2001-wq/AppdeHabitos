@@ -4,6 +4,19 @@ Registro resumido de cada entrega. Mais recente no topo.
 
 ---
 
+## 2026-11-30 — Redesign do módulo Tarefas (design "Tarefas UX")
+
+**Tipo**: Frontend (+ `recentDays` no histórico)
+
+- Hoje: cartão do dia com quadradinhos, "Faltam N para o dia ficar verde", selo da sequência e comemoração ao fechar o dia; linha "Seu dia" com "agora", próxima destacada e atrasada no horário em laranja; "A qualquer hora"; faixa de atrasadas.
+- Próximas agrupadas por dia com etiqueta de calendário; recorrentes com os dias desenhados.
+- Atrasadas com "Venceu há N dias" e "Para hoje" em 1 toque.
+- Botão "+" fixo ao lado da barra (`AppShell` ganhou `action`), nova tarefa já com o dia da aba (`?nova=` na URL).
+- Painel novo: Uma vez / ↻ Repete, tira de 7 dias, "+ Adicionar horário", atalhos Dias úteis / Fim de semana e o resumo de onde a tarefa aparece.
+- Histórico com a altura de cada dia, últimos 7 dias na sequência (`GET /tasks/history` devolve `recentDays`) e barra do percentual; Ajustes com a prévia do próximo aviso (`NotificationsCard` aceita `label` e `preview`).
+
+---
+
 ## 2026-11-26 — Etapa 16: histórico de Tarefas
 
 **Tipo**: Backend + frontend

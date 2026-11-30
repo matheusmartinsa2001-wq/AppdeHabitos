@@ -63,6 +63,12 @@ export class TasksHistoryDto {
   })
   days: TasksHistoryDayDto[];
 
+  @ApiProperty({
+    description:
+      'Situação dos últimos 7 dias até hoje (do mais antigo a hoje), mesmo fora do mês',
+  })
+  recentDays: { day: string; status: TaskDayStatus }[];
+
   @ApiProperty({ description: 'Dias do mês já fechados com tudo feito' })
   metDays: number;
 

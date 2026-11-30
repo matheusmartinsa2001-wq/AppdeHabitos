@@ -31,6 +31,7 @@ function november(overrides: Partial<TasksHistory> = {}): TasksHistory {
   return {
     month: '2026-11',
     days,
+    recentDays: days.slice(19, 26).map(({ day, status }) => ({ day, status })),
     metDays: 1,
     evaluatedDays: 2,
     percent: 50,
@@ -60,7 +61,7 @@ describe('TasksHistoryPage', () => {
     expect(await screen.findByText('50%')).toBeInTheDocument()
     expect(screen.getByText('1 de 2 dias')).toBeInTheDocument()
     expect(screen.getByText('contando hoje')).toBeInTheDocument()
-    expect(screen.getByText('Hoje · em andamento')).toBeInTheDocument()
+    expect(screen.getByText('Hoje · tudo feito')).toBeInTheDocument()
   })
 
   it('tocar num dia mostra o que era dele, feito ou não', async () => {

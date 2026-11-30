@@ -33,3 +33,29 @@ export function formatRepeat(repeat: number[]): string {
   if (repeat.length === 7) return 'Todo dia'
   return repeat.map((weekday) => WEEKDAY_SHORT[weekday]).join(' · ')
 }
+
+/** Dias inteiros de `from` até `to` (dias de calendário). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
+}
+
+/** Dia da semana (0 = domingo) de um dia "AAAA-MM-DD". */
+export function weekdayOf(day: string): number {
+  return new Date(`${day}T00:00:00Z`).getUTCDay()
+}
+
+export const WEEKDAY_SHORT_NAMES = WEEKDAY_SHORT
+const MONTH_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+
+/** "2026-12-01" → "dez" */
+export function monthShort(day: string): string {
+  return MONTH_SHORT[Number(day.slice(5, 7)) - 1]
+}
+
+/** [1, 3, 5] → "Seg, qua e sex" (resumo do painel). */
+export function repeatSentence(repeat: number[]): string {
+  if (repeat.length === 7) return 'Todo dia'
+  const names = repeat.map((weekday) => WEEKDAY_SHORT[weekday])
+  const text = names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}

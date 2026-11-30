@@ -3,6 +3,7 @@ import { AppShell } from '@/components/layout/AppShell'
 import { TASKS_TABS, WATER_TABS } from '@/components/layout/moduleTabs'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { ModulePickerPage } from '@/pages/home/ModulePickerPage'
+import { NewTaskButton } from '@/pages/tasks/NewTaskButton'
 import { TasksHistoryPage } from '@/pages/tasks/TasksHistoryPage'
 import { TasksPage } from '@/pages/tasks/TasksPage'
 import { TasksSettingsPage } from '@/pages/tasks/TasksSettingsPage'
@@ -29,7 +30,7 @@ export const routes = [
       },
       {
         // Módulo Tarefas: barra inferior Tarefas · Histórico · Ajustes.
-        element: <AppShell tabs={TASKS_TABS} />,
+        element: <AppShell tabs={TASKS_TABS} action={<NewTaskButton />} />,
         children: [
           { path: '/tarefas', element: <TasksPage /> },
           { path: '/tarefas/historico', element: <TasksHistoryPage /> },

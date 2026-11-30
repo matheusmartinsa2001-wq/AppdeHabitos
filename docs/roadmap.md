@@ -42,6 +42,10 @@ Divisão proposta (2026-11-26), aprovada em 2026-11-26:
 - ✱ Etapa 15 — Lembretes das tarefas no cron-job.org já existente (aprovada em 2026-11-26; teste no iPhone depois da publicação).
 - ✔ Etapa 16 — Histórico de Tarefas (aprovada em 2026-11-26): calendário verde/vermelho com concluídas por dia, sequência e percentual.
 
+## Redesign do módulo Tarefas (design "Tarefas UX", Claude Design)
+
+- ✔ Novo visual e UX de Hoje, Próximas, Atrasadas, painel, Histórico e Ajustes de Tarefas, com os itens A–F aprovados em 2026-11-27. Entregue e aprovado em 2026-11-30.
+
 ## Fase 4+ — Outros hábitos
 
 `[A DEFINIR]`: um módulo por hábito, na ordem combinada com o usuário.

@@ -45,6 +45,8 @@ export interface TaskHistoryDay {
 export interface TasksHistory {
   month: string
   days: TaskHistoryDay[]
+  /** Últimos 7 dias até hoje, do mais antigo a hoje (mesmo fora do mês). */
+  recentDays: { day: string; status: TaskDayStatus }[]
   metDays: number
   evaluatedDays: number
   percent: number | null

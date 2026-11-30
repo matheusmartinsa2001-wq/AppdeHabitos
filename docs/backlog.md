@@ -4,6 +4,7 @@ Manter sempre atualizado. Ao concluir uma feature, mover para "Concluído" e atu
 
 ## Concluído
 
+- [x] **Redesign do módulo Tarefas** (design "Tarefas UX" do Claude Design): itens 1–7 e A–F (aprovados em 2026-11-27). Aprovado pelo usuário em 2026-11-30.
 - [x] **Etapa 16 — Histórico de Tarefas** (2026-11-26): `GET /tasks/history` e a tela Histórico de Tarefas (verde/vermelho/cinza, ✓ por dia, sequência, % e detalhe do dia). Aprovada pelo usuário.
 - [x] **Etapa 15 — Lembretes das tarefas** (2026-11-26): disparo na mesma chamada do cron da Água, `task_reminder_dispatches`, chave de notificações em Ajustes de Tarefas. Aprovada pelo usuário; falta conferir a notificação no iPhone.
 - [x] **Etapa 14 — Tarefas recorrentes** (2026-11-26): `repeatDays` + `task_repeat_changes`, "Repetir" no painel (Todo dia / Alguns dias), ocorrência do dia em Hoje e seção "Recorrentes" em Próximas. Aprovada pelo usuário.

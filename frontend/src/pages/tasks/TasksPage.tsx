@@ -1,37 +1,52 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ScreenMessage } from '@/components/layout/ScreenMessage'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { useUrlParam } from '@/hooks/useUrlParam'
 import * as tasksService from '@/services/tasksService'
-import type { Task, TaskInput, TaskLists } from '@/types/tasks'
-import { brasiliaMinuteOfDay, timeToMinute } from '@/utils/clock'
+import type { Task, TaskInput, TaskLists, TasksHistory } from '@/types/tasks'
+import { brasiliaMinuteOfDay } from '@/utils/clock'
 import { extractErrorMessage } from '@/utils/errors'
 import { formatDayLong } from '@/utils/format'
-import { formatRepeat, formatTaskDate } from './taskDates'
+import { OverdueView, UpcomingView } from './ListViews'
+import { addDays, formatTaskDate } from './taskDates'
 import { TaskSheet } from './TaskSheet'
+import { buildToday } from './tasksModel'
+import { TodayView } from './TodayView'
 
 type ListKey = 'hoje' | 'proximas' | 'atrasadas'
 
-const LISTS: { key: ListKey; label: string; field: 'today' | 'upcoming' | 'overdue'; empty: string }[] = [
-  { key: 'hoje', label: 'Hoje', field: 'today', empty: 'Nada para hoje. Toque em “Nova tarefa” para criar.' },
-  { key: 'proximas', label: 'Próximas', field: 'upcoming', empty: 'Nenhuma tarefa com data futura.' },
-  { key: 'atrasadas', label: 'Atrasadas', field: 'overdue', empty: 'Nenhuma tarefa atrasada.' },
+const TABS: { key: ListKey; label: string }[] = [
+  { key: 'hoje', label: 'Hoje' },
+  { key: 'proximas', label: 'Próximas' },
+  { key: 'atrasadas', label: 'Atrasadas' },
 ]
 
-/** Tela principal do módulo Tarefas: abas Hoje, Próximas e Atrasadas, criar, editar e concluir. */
+/** Sequência até ontem (sem hoje), a partir do histórico: hoje conta à parte, na hora. */
+function streakUntilYesterday(history: TasksHistory): number {
+  const today = history.days.find((day) => day.status === 'today')
+  const todayDone = !!today && today.planned.length > 0 && today.planned.every((item) => item.done)
+  return history.currentStreak - (todayDone ? 1 : 0)
+}
+
+/**
+ * Tela principal do módulo Tarefas (design "Tarefas UX"): abas Hoje, Próximas e Atrasadas.
+ * O "+" fica na barra inferior e abre o painel com `?nova=` na URL.
+ */
 export function TasksPage() {
   const { showToast } = useToast()
   const [lists, setLists] = useState<TaskLists | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [tab, setTab] = useUrlParam('lista', 'hoje')
+  // "+" da barra: `?nova=<carimbo>` abre o painel de nova tarefa (o carimbo recomeça o formulário).
+  const [nova, setNova] = useUrlParam('nova', '')
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [pop, setPop] = useState<string | null>(null)
+  const [burstKey, setBurstKey] = useState(0)
+  const [streakBase, setStreakBase] = useState<number | null>(null)
   const [nowMinute, setNowMinute] = useState(() => brasiliaMinuteOfDay())
-  const [sheet, setSheet] = useState<{ open: boolean; task: Task | null; key: number }>({
-    open: false,
-    task: null,
-    key: 0,
-  })
+  const [edit, setEdit] = useState<{ open: boolean; task: Task | null; key: number }>({ open: false, task: null, key: 0 })
+  const popTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   const load = useCallback(
     () =>
@@ -48,64 +63,123 @@ export function TasksPage() {
     [],
   )
 
+  // A sequência é um extra: se o histórico falhar, o cartão só não mostra o selo.
+  const loadStreak = useCallback(
+    () =>
+      tasksService
+        .getTasksHistory()
+        .then((history) => setStreakBase(streakUntilYesterday(history)))
+        .catch((error: unknown) => console.error(error)),
+    [],
+  )
+
   useEffect(() => {
     void load()
+    void loadStreak()
     // Ao voltar para o app (ex.: no dia seguinte), recarrega as listas.
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
         setNowMinute(brasiliaMinuteOfDay())
         void load()
+        void loadStreak()
       }
     }
     const timer = setInterval(() => setNowMinute(brasiliaMinuteOfDay()), 30_000)
     document.addEventListener('visibilitychange', onVisible)
     return () => {
       clearInterval(timer)
+      clearTimeout(popTimer.current)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [load])
+  }, [load, loadStreak])
 
-  const openSheet = (task: Task | null) => setSheet((current) => ({ open: true, task, key: current.key + 1 }))
-  const closeSheet = () => setSheet((current) => ({ ...current, open: false }))
+  const current = TABS.find((t) => t.key === tab) ?? TABS[0]
+
+  const openNew = () => setNova(String(Date.now()))
+  const openEdit = (task: Task) => setEdit((e) => ({ open: true, task, key: e.key + 1 }))
+  const closeSheet = () => {
+    if (nova) setNova('')
+    setEdit((e) => ({ ...e, open: false }))
+  }
 
   const saveTask = async (input: Partial<TaskInput>) => {
-    const editing = sheet.task
-    setLists(
-      editing
-        ? await tasksService.updateTask(editing.id, input)
-        : await tasksService.createTask(input as TaskInput),
-    )
+    const editing = !nova && edit.task
+    setLists(editing ? await tasksService.updateTask(editing.id, input) : await tasksService.createTask(input as TaskInput))
     closeSheet()
-    showToast(editing ? 'Tarefa salva' : 'Tarefa criada')
+    if (editing || !lists) {
+      showToast('Tarefa salva')
+      return
+    }
+    const { date, repeat } = input as TaskInput
+    showToast(
+      repeat
+        ? 'Recorrente criada'
+        : !date
+          ? 'Tarefa criada · sem data'
+          : date === lists.day
+            ? 'Tarefa criada para hoje'
+            : date === addDays(lists.day, 1)
+              ? 'Tarefa criada para amanhã'
+              : `Tarefa criada para ${formatTaskDate(date, lists.day)}`,
+    )
   }
 
   const deleteTask = async () => {
-    if (!sheet.task) return
-    setLists(await tasksService.deleteTask(sheet.task.id))
+    if (!edit.task) return
+    setLists(await tasksService.deleteTask(edit.task.id))
     closeSheet()
     showToast('Tarefa excluída')
   }
 
-  const undo = (task: Task) => {
+  const undo = (task: Task, message?: string) => {
     setBusyId(task.id)
     tasksService
       .undoCompleteTask(task.id)
-      .then(setLists)
+      .then((data) => {
+        setLists(data)
+        if (message) showToast(message)
+      })
       .catch((error: unknown) => showToast(extractErrorMessage(error)))
       .finally(() => setBusyId(null))
   }
 
   const toggle = (task: Task) => {
+    if (!lists || busyId) return
     if (task.done) {
-      undo(task)
+      undo(task, 'Conclusão desfeita')
       return
     }
+    const before = buildToday(lists.today, lists.day, nowMinute)
     setBusyId(task.id)
     tasksService
       .completeTask(task.id)
       .then((data) => {
         setLists(data)
-        showToast('Tarefa concluída', { onUndo: () => undo(task) })
+        clearTimeout(popTimer.current)
+        setPop(task.id)
+        popTimer.current = setTimeout(() => setPop(null), 260)
+        const after = buildToday(data.today, data.day, nowMinute)
+        if (after.allDone && !before.allDone) {
+          setBurstKey((k) => k + 1)
+          const days = (streakBase ?? 0) + 1
+          showToast(`Dia fechado! ${days} ${days === 1 ? 'dia seguido' : 'dias seguidos'}`, { onUndo: () => undo(task) })
+        } else {
+          showToast('Tarefa concluída', { onUndo: () => undo(task) })
+        }
+      })
+      .catch((error: unknown) => showToast(extractErrorMessage(error)))
+      .finally(() => setBusyId(null))
+  }
+
+  /** "Para hoje": remarca a atrasada para hoje (sem Desfazer: voltar seria remarcar para o passado). */
+  const toToday = (task: Task) => {
+    if (!lists) return
+    setBusyId(task.id)
+    tasksService
+      .updateTask(task.id, { date: lists.day })
+      .then((data) => {
+        setLists(data)
+        showToast(`“${task.title}” foi para hoje`)
       })
       .catch((error: unknown) => showToast(extractErrorMessage(error)))
       .finally(() => setBusyId(null))
@@ -122,8 +196,17 @@ export function TasksPage() {
     )
   }
 
-  const current = LISTS.find((list) => list.key === tab) ?? LISTS[0]
-  const tasks = lists[current.field]
+  const model = buildToday(lists.today, lists.day, nowMinute)
+  const counts: Record<ListKey, number> = {
+    hoje: lists.today.filter((t) => !t.done).length,
+    proximas: lists.upcoming.filter((t) => !t.done).length,
+    atrasadas: lists.overdue.length,
+  }
+  const activeIndex = TABS.indexOf(current)
+  const sheetOpen = !!nova || edit.open
+  const sheetTask = nova ? null : edit.task
+  // Nova tarefa já vem com o dia: Amanhã na aba Próximas; Hoje nas outras.
+  const defaultDate = current.key === 'proximas' ? addDays(lists.day, 1) : lists.day
 
   return (
     <div className="flex flex-col gap-[18px] px-6">
@@ -132,24 +215,31 @@ export function TasksPage() {
         <h1 className="text-[34px] leading-10 font-black tracking-[-0.6px]">Tarefas</h1>
       </header>
 
-      <div role="tablist" aria-label="Listas" className="grid grid-cols-3 gap-1 rounded-full bg-card p-1.5">
-        {LISTS.map((list) => {
-          const count = lists[list.field].filter((t) => !t.done).length
-          const active = list.key === current.key
-          const alert = list.key === 'atrasadas' && count > 0
+      <div role="tablist" aria-label="Listas" className="relative grid grid-cols-3 gap-1 rounded-full bg-card p-1.5">
+        <span
+          aria-hidden
+          className="absolute top-1.5 bottom-1.5 left-1.5 w-[calc((100%-20px)/3)] rounded-full bg-primary-soft transition-transform duration-[450ms] ease-[cubic-bezier(.3,1.25,.45,1)]"
+          style={{ transform: `translateX(calc(${activeIndex} * (100% + 4px)))` }}
+        />
+        {TABS.map((t) => {
+          const active = t.key === current.key
+          const count = counts[t.key]
           return (
             <button
-              key={list.key}
+              key={t.key}
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => setTab(list.key)}
-              className={`flex h-11 items-center justify-center gap-1.5 rounded-full text-[15px] font-extrabold ${active ? 'bg-primary-soft text-primary-strong' : 'text-muted-foreground'}`}
+              onClick={() => {
+                setTab(t.key)
+                window.scrollTo(0, 0)
+              }}
+              className={`relative flex h-11 items-center justify-center gap-1.5 rounded-full text-[15px] font-extrabold transition-colors duration-300 ${active ? 'text-primary-strong' : 'text-muted-foreground'}`}
             >
-              {list.label}
+              {t.label}
               {count > 0 && (
                 <span
-                  className={`min-w-5 rounded-full px-1.5 text-[12px] leading-5 font-black ${alert ? 'bg-destructive text-primary-foreground' : 'bg-muted text-ink-2'}`}
+                  className={`min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-black ${t.key === 'atrasadas' ? 'bg-destructive text-primary-foreground' : 'bg-muted text-ink-2'}`}
                 >
                   {count}
                 </span>
@@ -159,127 +249,57 @@ export function TasksPage() {
         })}
       </div>
 
-      <button
-        type="button"
-        onClick={() => openSheet(null)}
-        className="flex h-14 items-center justify-center gap-2 rounded-[20px] bg-primary text-[17px] font-black text-primary-foreground shadow-[0_8px_20px_rgba(14,116,144,.22)] transition-transform duration-150 active:scale-[.98]"
-      >
-        <span aria-hidden className="text-[22px] leading-none">+</span> Nova tarefa
-      </button>
-
-      {tasks.length === 0 ? (
-        <p className="rounded-3xl bg-card px-5 py-6 text-center text-[15px] font-bold text-muted-foreground">{current.empty}</p>
-      ) : (
-        <ul role="tabpanel" aria-label={current.label} className="flex flex-col rounded-3xl bg-card px-2">
-          {tasks.map((task, index) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              today={lists.day}
-              nowMinute={nowMinute}
-              inToday={current.key === 'hoje'}
-              divider={index > 0}
-              busy={busyId === task.id}
-              onToggle={() => toggle(task)}
-              onOpen={() => openSheet(task)}
-            />
-          ))}
-        </ul>
+      {current.key === 'hoje' && (
+        <TodayView
+          model={model}
+          today={lists.day}
+          nowMinute={nowMinute}
+          overdueCount={lists.overdue.length}
+          streak={streakBase === null ? null : streakBase + (model.allDone ? 1 : 0)}
+          burstKey={burstKey}
+          pop={pop}
+          onToggle={toggle}
+          onOpen={openEdit}
+          onPlanToday={openNew}
+          onShowOverdue={() => {
+            setTab('atrasadas')
+            window.scrollTo(0, 0)
+          }}
+        />
       )}
-
-      {current.key === 'proximas' && lists.recurring.length > 0 && (
-        <section className="flex flex-col gap-2.5">
-          <h2 className="px-1 text-[22px] font-black tracking-[-0.3px]">Recorrentes</h2>
-          <ul aria-label="Recorrentes" className="flex flex-col rounded-3xl bg-card px-2">
-            {lists.recurring.map((task, index) => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                today={lists.day}
-                nowMinute={nowMinute}
-                inToday={false}
-                divider={index > 0}
-                busy={false}
-                onOpen={() => openSheet(task)}
-              />
-            ))}
-          </ul>
-        </section>
+      {current.key === 'proximas' && (
+        <UpcomingView
+          upcoming={lists.upcoming}
+          recurring={lists.recurring}
+          today={lists.day}
+          pop={pop}
+          onToggle={toggle}
+          onOpen={openEdit}
+        />
+      )}
+      {current.key === 'atrasadas' && (
+        <OverdueView
+          overdue={lists.overdue}
+          today={lists.day}
+          busyId={busyId}
+          pop={pop}
+          onToggle={toggle}
+          onOpen={openEdit}
+          onToToday={toToday}
+        />
       )}
 
       <TaskSheet
-        open={sheet.open}
-        sessionKey={sheet.key}
-        task={sheet.task}
+        open={sheetOpen}
+        sessionKey={nova ? `nova-${nova}` : `edit-${edit.key}`}
+        task={sheetTask}
         today={lists.day}
+        defaultDate={defaultDate}
+        nowMinute={nowMinute}
         onClose={closeSheet}
         onSave={saveTask}
         onDelete={deleteTask}
       />
     </div>
-  )
-}
-
-interface TaskRowProps {
-  task: Task
-  today: string
-  nowMinute: number
-  /** Na aba Hoje: sem a data e com o horário vencido destacado. */
-  inToday: boolean
-  divider: boolean
-  busy: boolean
-  /** Sem ele (lista de Recorrentes), a linha só abre a edição. */
-  onToggle?: () => void
-  onOpen: () => void
-}
-
-function TaskRow({ task, today, nowMinute, inToday, divider, busy, onToggle, onOpen }: TaskRowProps) {
-  // Em Hoje, a tarefa com horário vencido fica destacada (avulsa só vira atrasada amanhã).
-  const late = inToday && !task.done && task.time !== null && timeToMinute(task.time) < nowMinute
-  const meta = [
-    task.repeat ? formatRepeat(task.repeat) : null,
-    !inToday && task.date ? formatTaskDate(task.date, today) : null,
-    task.time,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-
-  return (
-    <li className={`flex min-h-16 items-center gap-1 ${divider ? 'border-t border-line' : ''}`}>
-      {onToggle ? (
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={task.done}
-        aria-label={task.done ? `Desfazer: ${task.title}` : `Concluir: ${task.title}`}
-        disabled={busy}
-        onClick={onToggle}
-        className="flex size-12 flex-none items-center justify-center disabled:opacity-60"
-      >
-        <span
-          className={`flex size-7 items-center justify-center rounded-full border-2 text-[15px] font-black transition-colors ${task.done ? 'border-primary bg-primary text-primary-foreground' : late ? 'border-warning-strong' : 'border-subtle'}`}
-        >
-          {task.done ? '✓' : ''}
-        </span>
-      </button>
-      ) : (
-        <span aria-hidden className="flex size-12 flex-none items-center justify-center text-[22px] font-black text-primary">
-          ↻
-        </span>
-      )}
-      <button type="button" onClick={onOpen} className="flex min-h-16 min-w-0 flex-1 flex-col justify-center py-2 pr-3 text-left">
-        <span
-          className={`text-[17px] leading-snug font-extrabold break-words ${task.done && onToggle ? 'text-subtle line-through' : 'text-foreground'}`}
-        >
-          {task.title}
-        </span>
-        {meta && (
-          <span className={`text-[14px] font-bold ${late ? 'text-warning-strong' : 'text-muted-foreground'}`}>
-            {meta}
-            {late ? ' · passou do horário' : ''}
-          </span>
-        )}
-      </button>
-    </li>
   )
 }

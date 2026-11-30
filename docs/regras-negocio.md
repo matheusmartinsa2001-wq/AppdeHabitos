@@ -156,6 +156,22 @@ Funções aprovadas pelo usuário em 2026-11-26; regras confirmadas em 2026-11-2
 - O número de concluídas do dia conta todas as tarefas, inclusive as sem data. O calendário começa na primeira tarefa criada, e tocar num dia mostra o que era dele, feito ou não (2026-11-26).
 - **Sequência** e **percentual do mês** com as mesmas regras da Água (2026-11-26).
 
+### Telas de Tarefas (redesign "Tarefas UX", aprovado em 2026-11-27)
+
+Protótipo do Claude Design. Itens 1–7 seguem as regras acima; A–F mudaram o fluxo e foram aprovados pelo usuário.
+
+- **Hoje**: cartão do dia com "X de Y tarefas do dia feitas" (só o que era do dia: recorrentes de hoje e avulsas com a data de hoje), um quadradinho por tarefa e "Faltam N para o dia ficar verde" ou "✓ Dia fechado!". Sem nada marcado: "Dia livre" com "Planejar o dia".
+  - **(F)** Selo com a sequência no cartão, com o mesmo cálculo do Histórico.
+  - Linha **"Seu dia"** com as tarefas com horário e a marca de "agora", como na Água: a que passou do horário fica laranja ("passou há X") e a próxima fica destacada. As sem horário ficam em **"A qualquer hora"**.
+  - **(C)** Faixa "N tarefas atrasadas" com atalho para a aba Atrasadas; as listas continuam separadas.
+  - Fechar o dia mostra "Dia fechado! N dias seguidos", com Desfazer.
+- **Próximas** agrupadas por dia, com etiqueta de calendário. **Recorrentes** com os dias da semana desenhados e o dia de hoje contornado.
+- **Atrasadas**: "Venceu ontem" / "Venceu há N dias" e **(D)** "Para hoje" em 1 toque, que remarca para hoje, sem Desfazer (voltar seria remarcar para o passado).
+- **(A)** Botão "+" fixo ao lado da barra inferior (sai o "+ Nova tarefa" do topo). **(B)** A nova tarefa já vem com o dia: Amanhã na aba Próximas, Hoje nas outras.
+- **Painel**: "Uma vez / ↻ Repete" (só ao criar), tira com Sem data + próximos 7 dias + Outra data (a atrasada mostra a data antiga como "era"), "+ Adicionar horário" e uma frase que diz onde a tarefa vai aparecer. **(E)** Atalhos "Todo dia", "Dias úteis" e "Fim de semana" ao repetir.
+- **Histórico**: cada dia mostra a altura do que foi feito; a sequência mostra os últimos 7 dias; o detalhe do dia mostra "X de Y do dia feitas".
+- **Ajustes**: a chave "Avisar no horário das tarefas" mostra a prévia do próximo aviso.
+
 ## Outros hábitos
 
 `[A DEFINIR]`: em conversas futuras, um módulo por vez.

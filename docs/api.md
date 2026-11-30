@@ -220,7 +220,7 @@ As respostas de escrita devolvem as três listas atualizadas, como `GET /tasks`.
 
 ### Histórico das tarefas (Etapa 16)
 
-`GET /tasks/history?month=AAAA-MM` (padrão: mês atual). Resposta: `month`, `days` (cada dia com `day`, `status` = `met` | `missed` | `empty` | `today` | `none`, `completed` = concluídas no dia, `planned` = `{ id, title, done }[]` do que era do dia), `metDays`, `evaluatedDays`, `percent`, `currentStreak`, `firstDay` (dia da primeira tarefa criada), `canGoBack`, `canGoForward`. `400` com mês inválido.
+`GET /tasks/history?month=AAAA-MM` (padrão: mês atual). Resposta: `month`, `days` (cada dia com `day`, `status` = `met` | `missed` | `empty` | `today` | `none`, `completed` = concluídas no dia, `planned` = `{ id, title, done }[]` do que era do dia), `metDays`, `evaluatedDays`, `percent`, `currentStreak`, `firstDay` (dia da primeira tarefa criada), `canGoBack`, `canGoForward` e `recentDays` (situação dos últimos 7 dias até hoje, mesmo fora do mês). `400` com mês inválido.
 
 ## Health (`/api/health`)
 

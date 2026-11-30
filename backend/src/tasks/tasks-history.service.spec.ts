@@ -94,6 +94,15 @@ describe('TasksHistoryService', () => {
     expect(result).toMatchObject({ metDays: 5, evaluatedDays: 6, percent: 83 });
     // Hoje ainda não feito: sequência = 22..25.
     expect(result.currentStreak).toBe(4);
+    expect(result.recentDays.map((d) => [d.day, d.status])).toEqual([
+      ['2026-11-20', 'met'],
+      ['2026-11-21', 'missed'],
+      ['2026-11-22', 'met'],
+      ['2026-11-23', 'met'],
+      ['2026-11-24', 'met'],
+      ['2026-11-25', 'met'],
+      ['2026-11-26', 'today'],
+    ]);
   });
 
   it('dia sem tarefa fica cinza e não quebra a sequência; hoje entra se já fez tudo', async () => {
